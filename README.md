@@ -1,281 +1,154 @@
 # Everforest for Emacs
 
-> 把 [Sainnhe Park 的 Everforest](https://github.com/sainnhe/everforest) 配色，按照 Emacs 的
-> face 体系、Custom theme 机制和显示栈重新实现。
+[![Emacs 29.1+](https://img.shields.io/badge/Emacs-29.1%2B-A7C080?logo=gnu-emacs&logoColor=2D353B)](#requirements)
+[![License: MIT](https://img.shields.io/badge/license-MIT-A7C080.svg)](LICENSE)
 
-![Everforest 六种变体的设计预览](preview.png)
+**A six-variant, palette-faithful port of [Everforest](https://github.com/sainnhe/everforest) for Emacs 29.1+.**
 
-*上图是用真实调色板与 face 映射生成的设计预览，不是 Emacs 截图；实际渲染会受字体、
-终端和 `:extend` 影响。*
+Everforest is a green-based, warm-toned, intentionally low-contrast color scheme. This port treats it as an Emacs theme family rather than a Vim highlight translation: the palette lives in one place, faces are built through Emacs' inheritance model, and the display-specific details (`:extend`, TTY color approximation, transparency, italics) are handled explicitly.
 
-Everforest 是一个以绿色为底、暖调、刻意低对比度的配色。这个移植保留上游的六套
-调色板（`dark` / `light` × `hard` / `medium` / `soft`），不"修正"上游颜色，也
-不把 Vim 的 highlight group 生搬硬套过来，而是把它们翻译成 Emacs 的 face 继承
-关系。
+![Everforest for Emacs — six variants](preview.png)
 
-## 目录
+*Design preview generated from the real palette and face mapping; not an Emacs screenshot.*
 
-- [特性](#特性)
-- [安装](#安装)
-- [使用](#使用)
-- [配置项](#配置项)
-- [设计说明](#设计说明)
-- [对比度](#对比度)
-- [支持的包](#支持的包)
-- [公开 API](#公开-api)
-- [开发与测试](#开发与测试)
-- [已知取舍](#已知取舍)
-- [License](#license)
+## Highlights
 
-## 特性
+- **Six first-class Custom themes** — `dark` / `light` × `hard` / `medium` / `soft`.
+- **No hard-coded face colors** — a single 27-color palette per variant; every face spec references a palette key.
+- **Emacs-native inheritance** — `org-level-N` inherits `outline-N`, `compilation-error` inherits `error`, `term-color-*` inherits `ansi-color-*`, `diff-hl-*` inherits `diff-*`.
+- **Rendering-aware** — `:extend` for full-width stripes, `:distant-foreground` for selections, no `:inverse-video`, no font-family overrides; heights preserve Emacs defaults.
+- **Nearly 500 faces** covering built-ins, Magit, Vertico/Corfu/Company, Consult, Markdown, Treemacs, Doom Modeline, and more.
+- **Tested** — 16 ERT tests, palette values checked against upstream, zero byte-compile warnings.
 
-- **六种变体**：`everforest-{dark,light}-{hard,medium,soft}`，全部是独立的
-  Custom theme，可以单独加载或切换。
-- **调色板与上游逐字节一致**：测试里硬编码了 `palette.md` 的数值，改错一个
-  十六进制颜色测试就会失败。
-- **单一数据源**：颜色只在 `everforest-themes.el` 定义一次；六个变体文件只是
-  `deftheme` + 一行调用。
-- **遵循 Emacs 的 face 设计**：优先设置基础 face，让上层 face 通过 `:inherit`
-  继承。例如 Org 标题继承 `outline-N`，`compilation-error` 继承 `error`，
-  `term-color-red` 继承 `ansi-color-red`，`diff-hl-insert` 继承 `diff-added`。
-- **针对 Emacs 显示特性处理**：`:extend`、`:distant-foreground`、TTY 的 256 色
-  近似、透明背景、斜体开关、`theme-choose-variant` 家族切换。
-- **可编程**：`everforest-theme-palette` / `everforest-theme-color` 让其他包
-  直接复用同一套颜色。
-- **可验证**：16 个 ERT 测试覆盖调色板、对比度、face 颜色来源、六个变体的加载、
-  配置项和重载行为。
+## Requirements
 
-## 安装
+- Emacs **29.1** or newer. Developed and tested on Emacs 31.1.
+- No external packages at runtime.
 
-要求 **Emacs 29.1+**（开发和测试使用 Emacs 31.1）。主题本身只依赖内置库。
+## Installation
 
-### 手动安装
+Clone the repository somewhere on your machine:
 
-把本目录放到任意位置，然后二选一：
+```sh
+git clone <repo-url> ~/.emacs.d/site-lisp/everforest
+```
+
+### Manual
+
+Option A — register the theme directory and load a variant:
 
 ```elisp
-;; 方式 A：直接加入 custom-theme-load-path，之后 M-x load-theme 即可
 (add-to-list 'custom-theme-load-path
-             (expand-file-name "~/.emacs.d/site-lisp/everforest-theme"))
+             (expand-file-name "~/.emacs.d/site-lisp/everforest"))
 (load-theme 'everforest-dark-medium t)
 ```
 
+Option B — load the entry point, which registers the theme directory for you:
+
 ```elisp
-;; 方式 B：先加载入口文件；它会自动把所在目录注册到 custom-theme-load-path
-(add-to-list 'load-path (expand-file-name "~/.emacs.d/site-lisp/everforest-theme"))
+(add-to-list 'load-path (expand-file-name "~/.emacs.d/site-lisp/everforest"))
 (require 'everforest)
 (everforest-theme-load 'medium 'dark t)
 ```
 
-### 作为 package 安装
-
-如果通过 `package.el`、`package-vc`、straight 或 MELPA 安装，包的 autoloads
-会把主题目录加入 `custom-theme-load-path`，因此可以直接：
-
-```elisp
-(load-theme 'everforest-dark-medium t)
-```
-
-### use-package 示例
+### use-package
 
 ```elisp
 (use-package everforest
-  :load-path "~/.emacs.d/site-lisp/everforest-theme"
+  :load-path "~/.emacs.d/site-lisp/everforest"
   :init
-  ;; 配置项必须在主题被定义之前设置。
+  ;; Options are read when a theme is defined, so set them before loading.
   (setq everforest-theme-italic-comments t
         everforest-theme-italic-keywords nil)
   :config
   (load-theme 'everforest-dark-medium t))
 ```
 
-## 使用
+### As a package
 
-### 选择变体
-
-| family | contrast | 说明 |
-| --- | --- | --- |
-| `dark` | `hard` | 最深的背景，对比度最高 |
-| `dark` | `medium` | 上游默认，推荐起点 |
-| `dark` | `soft` | 更浅、更柔和的背景 |
-| `light` | `hard` | 最亮的背景 |
-| `light` | `medium` | 上游浅色默认 |
-| `light` | `soft` | 最柔和的浅色背景 |
+If you install the repository with `package-vc`, straight, or another package manager, its autoloads register the theme directory in `custom-theme-load-path`. No manual path setup is needed:
 
 ```elisp
-(load-theme 'everforest-dark-medium t)   ; 标准加载方式
+(load-theme 'everforest-dark-medium t)
 ```
 
-交互式选择：
+If your package manager does not generate autoloads, `(require 'everforest)` performs the same registration.
 
-```text
-M-x everforest-theme-load RET
+## Usage
+
+```elisp
+(load-theme 'everforest-dark-medium t)
 ```
 
-也可以利用 `deftheme` 的 `:family` 属性，让 Emacs 自带的变体切换命令在六种
-Everforest 之间循环：
+| Command | Purpose |
+| --- | --- |
+| `M-x load-theme` | Load any of the six theme symbols directly. |
+| `M-x everforest-theme-load` | Pick family and contrast interactively. Disables other Everforest variants first. |
+| `M-x theme-choose-variant` | Cycle through the six variants using the themes' `:family` property. |
+| `M-x everforest-theme-reload` | Re-read options and palette overrides, then re-apply the active variant. |
 
-```text
-M-x theme-choose-variant RET
-```
+Themes are named `everforest-{dark,light}-{hard,medium,soft}`. All six are independent Custom themes and can also be selected from `M-x customize-themes`.
 
-`everforest-theme-load` 会先禁用其他 Everforest 变体，避免两个变体叠加；它不会
-动其他主题。
+### Which variant?
 
-### 修改配置后重载
-
-主题在**加载/定义时**读取配置项和调色板。修改 `everforest-theme-*` 后，执行：
-
-```text
-M-x everforest-theme-reload RET
-```
-
-它会重新生成 face 规格并重新启用当前变体，不需要重启 Emacs。
-
-## 配置项
-
-| 变量 | 默认值 | 作用 |
+| Variant | Background | Description |
 | --- | --- | --- |
-| `everforest-theme-italic-comments` | `t` | 注释和文档字符串使用斜体 |
-| `everforest-theme-italic-keywords` | `nil` | 关键字和预处理指令使用斜体 |
-| `everforest-theme-italic-strings` | `nil` | 字符串使用斜体 |
-| `everforest-theme-transparent-background` | `nil` | 不绘制 `default` / `fringe` / `line-number` 的背景 |
-| `everforest-theme-override-colors` | `nil` | 覆盖任意调色板颜色 |
+| `everforest-dark-hard` | `#272E33` | Deepest background, highest contrast |
+| `everforest-dark-medium` | `#2D353B` | Upstream default; recommended starting point |
+| `everforest-dark-soft` | `#333C43` | Lighter, softer dark background |
+| `everforest-light-hard` | `#FFFBEF` | Brightest light background |
+| `everforest-light-medium` | `#FDF6E3` | Upstream light default |
+| `everforest-light-soft` | `#F3EAD3` | Softest light background |
 
-### 示例
+## Configuration
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `everforest-theme-italic-comments` | `t` | Italicize comments and docstrings. |
+| `everforest-theme-italic-keywords` | `nil` | Italicize keywords and preprocessor directives. |
+| `everforest-theme-italic-strings` | `nil` | Italicize string literals. |
+| `everforest-theme-transparent-background` | `nil` | Leave `default`, `fringe`, and `line-number` backgrounds unpainted. |
+| `everforest-theme-override-colors` | `nil` | Alist of palette keys to color strings. |
+
+### Example
 
 ```elisp
 (setq everforest-theme-italic-keywords t
       everforest-theme-italic-strings t)
 
-;; 略微加深背景，或换成自己喜欢的绿色
+;; Warm the background up and use a different green.
 (setq everforest-theme-override-colors
-      '((bg0 . "#2b2f31")
+      '((bg0   . "#2b2f31")
         (green . "#9fbf73")))
 
 (load-theme 'everforest-dark-soft t)
 ```
 
-覆盖只接受调色板里已有的 key（`bg0`、`fg`、`green`、`grey1`……），这样
-`everforest-theme-color`、face 生成和测试仍然能保持一致。
+Override keys are palette symbols: `bg0`, `bg-dim`, `bg-visual`, `bg-red`, `fg`, `red`, `green`, `grey1`, `statusline1`, and so on. Unknown keys are ignored with a warning.
 
-### 透明背景
+Options and palette overrides are read when a theme is defined. After changing them:
+
+```text
+M-x everforest-theme-reload RET
+```
+
+### Transparent background
 
 ```elisp
 (setq everforest-theme-transparent-background t)
 (load-theme 'everforest-dark-medium t)
 
-;; GUI 下再配合 frame 透明度
+;; For a translucent GUI frame (where supported):
 (set-frame-parameter nil 'alpha-background 90)
 ```
 
-主题会让 `default`、`fringe`、`line-number` 不绘制背景；mode line、tab bar 等
-UI 仍然保留背景，对应上游 `g:everforest_transparent_background = 1`。在终端里，
-透明效果由终端模拟器自身的透明度提供。
+`default`, `fringe`, and `line-number` stop painting their backgrounds; the mode line and tab bar keep theirs, matching upstream `g:everforest_transparent_background = 1`. In a terminal, transparency comes from the terminal emulator.
 
-## 设计说明
+## Contrast
 
-### 1. 调色板是数据，face 是渲染
+Contrast is computed with the WCAG 2.x relative-luminance formula. "Body" is `fg` on `bg0`, "comments" is `grey1` on `bg0`, "line numbers" is `grey0` on `bg0`, and "dimmest accent" is the lowest-contrast of the seven syntax accents.
 
-`everforest-themes.el` 里有两张表：
-
-- `everforest-theme--background-palettes`：按 family × contrast 索引的 13 个
-  背景色（`bg-dim`、`bg0`–`bg5`、`bg-visual`、`bg-red`/`green`/`yellow`/
-  `blue`/`purple`）。
-- `everforest-theme--foreground-palettes`：按 family 索引的 14 个前景色
-  （`fg`、七个 accent、`grey0`–`grey2`、`statusline1`–`3`）。
-
-face 规格里从不写十六进制字符串，只写 palette key。测试会遍历所有变体的
-`theme-settings`，确保每个 `:foreground`、`:background`、`:underline` 颜色、
-`:box` 颜色都来自当前变体的调色板。这样既防止手误，也保证用户覆盖颜色后不会
-出现"一半新色、一半旧色"。
-
-### 2. 语义映射
-
-映射遵循上游 `palette.md` 的 "Highlighting Semantics"，再翻译成 Emacs 的
-font-lock 体系：
-
-| 语义 | 颜色 | 主要 Emacs face |
-| --- | --- | --- |
-| 注释、文档 | `grey1` + 斜体 | `font-lock-comment-face`、`font-lock-doc-face` |
-| 关键字、条件、异常 | `red` | `font-lock-keyword-face` |
-| 函数、字符串、内建函数 | `green` | `font-lock-function-name-face`、`font-lock-string-face`、`font-lock-builtin-face` |
-| 类型、转义、特殊字符 | `yellow` | `font-lock-type-face`、`font-lock-escape-face` |
-| 常量、宏 | `aqua` | `font-lock-constant-face` |
-| 变量、属性、标识符 | `blue` | `font-lock-variable-name-face`、`font-lock-property-name-face` |
-| 数字、布尔、预处理 | `purple` | `font-lock-number-face`、`font-lock-preprocessor-face` |
-| 运算符、标签、文档标记 | `orange` | `font-lock-operator-face`、`font-lock-doc-markup-face` |
-| 错误 / 警告 / 提示 | `red` / `yellow` / `blue` | `flymake-*`、`flycheck-*`、`eglot-*`（波浪下划线） |
-| 选中 / 搜索 | `bg-visual` / `green` | `region`、`isearch`、`lazy-highlight` |
-
-Emacs 31 新增的 `font-lock-number-face`、`font-lock-operator-face` 等会得到
-更细的着色；在 Emacs 29/30 上，这些语义由 `font-lock-constant-face` /
-`font-lock-keyword-face` 等承担。
-
-### 3. 继承而不是复制
-
-Emacs 的 face 有继承链。主题只改基础 face，派生 face 自动跟随：
-
-- `org-level-1` … `org-level-8` 默认 `:inherit outline-1` … `outline-8`，所以
-  只需定义 `outline-N`，Org 标题就全部生效，而且保留 Org 自己的高度/字体设置。
-- `compilation-error` 继承 `error`，`compilation-warning` 继承 `warning`，
-  `compilation-info` 继承 `success`。
-- `term-color-*` 继承 `ansi-color-*`，因此只需设置 ANSI 调色板。
-- `diff-hl-insert` / `diff-hl-delete` 继承 `diff-added` / `diff-removed`。
-- `completions-annotations` 继承 `(italic shadow)`，Marginalia 等包自动得到
-  注释色。
-
-因此主题里显式设置的 Magit/Corfu 等 face 是"补丁"，不是全部。
-
-### 4. Emacs 特有的渲染处理
-
-- **`:extend t`**：用于 `region`、`hl-line`、`diff-*`、`smerge-*`、`org-block`、
-  `magit-section-highlight`、`vertico-current`、`corfu-current` 等横跨整行的
-  face，避免背景在最后一个字符处截断。
-- **`:distant-foreground`**：`region` 使用 `bg-visual` 背景；当某个语法颜色的
-  foreground 与选区背景过于接近时，Emacs 会改用 `:distant-foreground`（这里
-  设为 `fg`），保证选区里的文字仍然可读。
-- **`:inverse-video`**：整个主题不使用。终端上的反显在不同终端里表现不一致，
-  而且会把 Everforest 的暖色关系打乱。`which-key-special-key-face`
-  也改为红色加粗，不再使用 Emacs 默认的反显。
-- **256 色 / 16 色终端**：face 使用 `(t ...)` 显示类，不硬编码 256 色表。
-  Emacs 的 `tty-color-approximate` 会根据用户终端实际支持的调色板做最近色匹配，
-  比固定映射更稳。支持 truecolor 的终端/Emacs 会直接使用 24 位色；tmux、
-  screen 用户若发现偏色，需要确认它们的 truecolor 配置。
-- **斜体**：默认只给注释/文档字符串加斜体（上游默认行为）。如果终端不支持斜体，
-  设置了 `everforest-theme-italic-comments` 为 `nil` 即可。字体是否真的有
-  cursive italic 由用户决定。
-- **字体族与字号**：主题不改变字体；除保留 Emacs 默认的 `tab-line` 0.9 和
-  Info 标题的 1.2 之外，不额外设置 `:height`，避免和用户的字体配置打架。
-- **flat UI**：mode line、tab bar 不使用 3D `:box`；唯一的 `:box` 是
-  `help-key-binding` 的细边框，用来模拟 Emacs 默认的按键提示。
-- **背景模式**：不强制设置 `frame-background-mode`，让它保持 `nil`（自动），
-  Emacs 会根据 `default` face 的实际背景推导 dark/light。
-
-### 5. 与 Vim 版的差异
-
-少数地方为了 Emacs 的 face 体系做了合并，README 明确列出，避免"看起来像
-Everforest 但又不是"的误会：
-
-- **字符串统一为绿色**。上游经典语法用绿色字符串，Treesitter 用 aqua；Emacs
-  只有一个 `font-lock-string-face`，这里选择经典语义的绿色，aqua 留给常量/宏。
-- **变量/属性使用蓝色**。上游 Treesitter 的 `@variable` 用默认前景色，Emacs
-  font-lock 的 `font-lock-variable-name-face` 是独立的 face；用蓝色更符合
-  Emacs 用户对"标识符"的预期，也与上游经典 `Identifier` 的蓝色一致。
-- **Org 标题使用 accent 阶梯**（orange → yellow → green → aqua → blue →
-  purple → red → grey2）。上游 Vim 没有 Org，这是本移植的设计选择；如果只想要
-  单一橙色标题，覆盖 `outline-1`…`outline-8` 即可。
-- **Tab bar / Corfu / Company 的当前项使用绿色背景**。这是上游 `TabLineSel` /
-  `PmenuSel` 的语义。若觉得太醒目，覆盖对应 face 即可。
-- **浅色主题是刻意的低对比度**。这不是 bug，见下一节。
-
-## 对比度
-
-按照 WCAG 2.x 相对亮度公式计算（sRGB）。"正文"是 `fg` 对 `bg0`，"注释"是
-`grey1` 对 `bg0`，"行号"是 `grey0` 对 `bg0`，"最弱 accent" 是七个 accent 中
-对 `bg0` 对比度最低的一个。
-
-| 变体 | `bg0` | 正文 | 注释 | 行号 | 最弱 accent |
+| Variant | `bg0` | Body | Comments | Line numbers | Dimmest accent |
 | --- | --- | ---: | ---: | ---: | ---: |
 | `dark-hard` | `#272E33` | 8.15 | 4.24 | 3.54 | 5.02 |
 | `dark-medium` | `#2D353B` | 7.38 | 3.84 | 3.21 | 4.55 |
@@ -284,114 +157,134 @@ Everforest 但又不是"的误会：
 | `light-medium` | `#FDF6E3` | 5.18 | 2.56 | 2.08 | 2.12 |
 | `light-soft` | `#F3EAD3` | 4.66 | 2.30 | 1.88 | 1.91 |
 
-结论很直接：
+**This is intentional.** Everforest is designed for comfortable long sessions, and the light family deliberately sits below WCAG AA for accents and comments. If you need higher contrast, start with `dark-hard` or override `grey0`/`grey1` (or the accent keys) through `everforest-theme-override-colors`.
 
-- **dark-medium** 是舒适度和可读性最平衡的推荐起点（正文 7.38:1，注释 3.84:1）。
-- **light** 家族的 accent 和注释大多低于 WCAG AA 的 4.5:1；最弱的
-  `light-soft` accent 只有 1.91:1，正文本身仍在 4.66–5.40 之间。这是上游
-  "protect developers' eyes" 的设计取向，不是移植误差。
-- 如果可读性优先，选 `dark-hard`，或用 `everforest-theme-override-colors` 把
-  `grey1` / `grey0` 调深/调亮。测试只固定"不要低于文档中的包络"，不强迫主题
-  达到 AA。
+## Design
 
-## 支持的包
+### Palette as data
 
-以下 face 已经显式定义；未列出的包如果遵循 Emacs 的继承约定，通常也会自动
-适配。
+`everforest-themes.el` defines the background palette per family/contrast and the accent palette per family. Face specifications reference palette keys, never hex strings. The test suite walks every variant's `theme-settings` and fails if a face uses a color outside its palette.
 
-**Emacs 内置**
+### Inheritance instead of duplication
 
-`font-lock` / Treesitter、`org` + `outline` + `org-agenda`、`dired`、`eshell`、
-`info`、`help`、`compilation`、`diff` / `smerge` / `ediff`、`flymake`、
-`eglot`、`flyspell`、`hl-line`、`display-line-numbers`、`show-paren`、`isearch`、
-`tab-bar`、`tab-line`、`header-line`、`mode-line`、`minibuffer`、`completions`、
-`customize` / `widget`、`term` / `ansi-color`、`whitespace`。
+Emacs faces already form an inheritance graph; the theme only colors the base nodes:
 
-**第三方**
+- `org-level-1` … `org-level-8` inherit `outline-1` … `outline-8`, so Org headings follow without overriding Org's own height/font settings.
+- `compilation-error` / `warning` / `info` inherit `error` / `warning` / `success`.
+- `term-color-*` inherits `ansi-color-*`, so terminal ANSI colors are defined once.
+- `diff-hl-insert` / `diff-hl-delete` inherit `diff-added` / `diff-removed`.
+- `completions-annotations` gets the comment color plus italic; Marginalia and friends inherit it automatically.
 
-`magit`、`diff-hl`、`git-gutter`、`flycheck`、`vertico`、`corfu`、`company`、
-`consult`、`which-key`、`markdown-mode`、`treemacs`、`vundo`、`dashboard`、
-`doom-modeline`、`elfeed`、`vterm`、`rainbow-delimiters`、
-`highlight-indent-guides`、`helpful`。
+### Emacs-specific rendering
 
-Marginalia、Embark 等主要复用 `completions-annotations`、`success`、
-`highlight`、`match` 等基础 face，因此不需要单独定义。
+- **`:extend t`** on `region`, `hl-line`, `diff-*`, `smerge-*`, `org-block`, Magit section highlights, `vertico-current`, and `corfu-current`, so backgrounds span the window instead of stopping at the last character.
+- **`:distant-foreground`** on `region`: if a syntax color is too close to the selection background, Emacs falls back to the default foreground.
+- **TTY colors**: face specs use the plain `(t ...)` display class. Emacs' `tty-color-approximate` maps the palette to the user's actual terminal, which is more reliable than hard-coding a 256-color table. Truecolor terminals use the values directly.
+- **No `:inverse-video`** anywhere; `which-key-special-key-face` is red/bold instead of inverted.
+- **Flat chrome**: no 3D `:box` on the mode line or tab bar. The only box is `help-key-binding`'s subtle outline.
+- **No font overrides**: font families are untouched, and the `:height` values that remain preserve Emacs defaults (`tab-line` 0.9, Info titles 1.2, inlay hints 0.8).
+- **Background mode** stays automatic (`frame-background-mode` nil); Emacs derives dark/light from the default face.
 
-## 公开 API
+### Deliberate differences from the Vim theme
+
+| Area | Upstream Vim | This port | Rationale |
+| --- | --- | --- | --- |
+| Strings | Classic green; tree-sitter aqua | Green | Emacs has one `font-lock-string-face`. |
+| Variables | tree-sitter uses the default foreground | Blue | Matches classic `Identifier`; Emacs has a dedicated variable face. |
+| Org headings | Not applicable | Accent ramp: orange → yellow → green → aqua → blue → purple → red → grey2 | Useful hierarchy for Org; override `outline-*` if you prefer one color. |
+| PmenuSel / TabLineSel | Green background | Same | Faithful to upstream; override the faces if too loud. |
+
+## Supported packages
+
+**Built-in:** `font-lock`/tree-sitter, Org + outline + agenda, Dired, Eshell, Info, help, compilation, diff/smerge/ediff, Flymake, Eglot, Flyspell, hl-line, display-line-numbers, show-paren, isearch, tab-bar, tab-line, header-line, mode-line, minibuffer/completions, Customize/widget, term/ansi-color, whitespace.
+
+**Third-party:** `magit`, `diff-hl`, `git-gutter`, `flycheck`, `vertico`, `corfu`, `company`, `consult`, `which-key`, `markdown-mode`, `treemacs`, `vundo`, `dashboard`, `doom-modeline`, `elfeed`, `vterm`, `rainbow-delimiters`, `highlight-indent-guides`, `helpful`.
+
+Marginalia and Embark mostly inherit base faces (`completions-annotations`, `success`, `highlight`, `match`) and need no dedicated definitions.
+
+## API
 
 ```elisp
-;; 当前 frame 对应 family、medium 对比度的完整调色板
+;; Full palette for the current frame's family, medium contrast.
 (everforest-theme-palette)
-;; => ((bg-dim . "#232A2E") (bg0 . "#2D353B") ...)
 
-;; 指定 family / contrast
+;; Specific variant.
 (everforest-theme-palette 'light 'soft)
 
-;; 取单个颜色
-(everforest-theme-color 'green 'dark 'medium)
-;; => "#A7C080"
+;; Single color.
+(everforest-theme-color 'green 'dark 'medium)   ; => "#A7C080"
 
-;; 六个主题符号
+;; All six theme symbols, in palette order.
 (everforest-theme-list)
 
-;; 带变体校验和兄弟主题清理的加载
+;; Load with variant validation and sibling cleanup.
 (everforest-theme-load 'medium 'dark t)
 
-;; 配置改变后重新生成 face
+;; Re-apply the active variant after changing options.
 (everforest-theme-reload)
 ```
 
-`everforest-theme-palette` 会应用 `everforest-theme-override-colors`；如果需要
-"未经覆盖的上游值"，在调用时把它动态绑定为 `nil`：
+`everforest-theme-palette` includes `everforest-theme-override-colors`. To read the untouched upstream palette, bind it to nil:
 
 ```elisp
 (let ((everforest-theme-override-colors nil))
   (everforest-theme-color 'bg0 'dark 'hard))
 ```
 
-## 开发与测试
+## Development
 
 ```sh
-make compile   # 字节编译（应为零警告）
-make test      # 16 个 ERT 测试
+make compile   # byte-compile; must be warning-free
+make test      # 16 ERT tests
 make all       # compile + test
 ```
 
-测试内容：
+The tests cover:
 
-1. 六套 background palette 的每个值都与上游 `palette.md` 相等；
-2. 正文、注释、accent 的对比度落在文档包络内；
-3. 六个变体的 `theme-settings` 里所有 hex 颜色都来自当前调色板；
-4. 六个变体都能加载、默认 face 使用正确的 `bg0`/`fg`、face 不重复；
-5. `:family` / `:kind` 属性、变体发现与 `theme-choose-variant`、
-   `everforest-theme-load` 的兄弟主题清理；
-6. 斜体、透明背景、颜色覆盖、公开 API、`everforest-theme-reload`。
+1. every upstream background/foreground value;
+2. the documented contrast envelope;
+3. every face color belonging to the variant's palette;
+4. loading all six variants, correct default faces, no duplicate faces;
+5. theme metadata, family discovery, `theme-choose-variant`, and sibling cleanup;
+6. italic options, transparency, overrides, the public API, and reload behavior.
 
-预览图（可选，需要 Pillow）：
+Regenerate the preview (requires Python + Pillow):
 
 ```sh
 make preview PYTHON=/path/to/python-with-pillow
 ```
 
-`make preview` 先用 Emacs 导出真实调色板，再由 `tools/render-preview.py` 绘制
-六格设计预览。脚本默认使用 macOS 的 Menlo 字体，其他平台修改文件顶部的
-`FONT_MENLO` 即可。该图不是 Emacs 截图，只用于并排检查颜色关系。
+The renderer uses Menlo on macOS; adjust `FONT_MENLO` at the top of [`tools/render-preview.py`](tools/render-preview.py) elsewhere. The output is a design mockup, not a screenshot.
 
-## 已知取舍
+## FAQ
 
-- **浅色家族的低对比度**是上游设计，已在前文量化。若需要无障碍合规，请使用
-  dark family 或覆盖颜色。
-- **绿色选中条**（Corfu、Company、Tab bar）比较抢眼，但这是 Everforest 的
-  `PmenuSel` / `TabLineSel` 语义；不习惯可以只覆盖对应 face。
-- **Treesitter 字符串**在 Emacs 里和经典字符串共用 face，所以统一为绿色，未
-  复刻上游 Treesitter 的 aqua。常量/宏保留 aqua。
-- **没有实现 Vim 的 `dim_inactive_windows`**。Emacs 没有按窗口变暗的 face 机制；
-  类似效果需要 `dimmer` 之类的外部包，不属于主题职责。
-- **没有实现 Vim 的 pmenu/float 风格开关**。Emacs 的补全面板由各包自己的 face
-  控制，主题已经给出默认值，用户可按包覆盖。
+**Why is the light theme so low-contrast?**  
+It is upstream's design goal, not a porting bug. See the [contrast table](#contrast); use `dark-hard` or color overrides if you need more separation.
+
+**Why are strings green instead of tree-sitter's aqua?**  
+Emacs uses one `font-lock-string-face` for both classic and tree-sitter highlighting. Green preserves the classic Everforest look; aqua stays reserved for constants and macros.
+
+**My option changes have no effect.**  
+Options are read at theme definition time. Run `M-x everforest-theme-reload`, or unload and reload the theme.
+
+**Does it implement `g:everforest_dim_inactive_windows`?**  
+No. Emacs has no per-window dimming face; packages such as `dimmer` provide that behavior.
+
+**Can I use it without installing all the third-party packages?**  
+Yes. Faces for absent packages are simply stored and applied when the package is loaded. There are no runtime dependencies.
+
+## Contributing
+
+- Keep face definitions palette-driven; do not introduce raw hex strings in `everforest-theme--face-specs`.
+- If you change a palette value, update `everforest-theme-test--backgrounds` / `--foregrounds` and the README contrast table.
+- `make compile` must be warning-free and `make test` must pass.
+- Prefer `:inherit` over duplicating colors when a face already inherits the right base.
+
+## Credits
+
+- Palette, original design, and Vim/Neovim theme: [Sainnhe Park](https://github.com/sainnhe/everforest), MIT.
+- Emacs port and tests: Everforest Emacs contributors.
 
 ## License
 
-MIT。代码与 Emacs 适配 © Everforest Emacs contributors；Everforest 配色与原始
-设计 © [Sainnhe Park](https://github.com/sainnhe/everforest)，同样以 MIT 发布。
-详见 [LICENSE](LICENSE)。
+MIT. See [LICENSE](LICENSE).
